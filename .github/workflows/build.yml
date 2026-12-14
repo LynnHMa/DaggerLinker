@@ -1,0 +1,61 @@
+name: Build DaggerLinker APK
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Build APK directly with Android SDK Build-Tools (Zero-Dependency)
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          BT=$(ls -d "$SDK/build-tools"/34.* 2>/dev/null | sort -V | tail -n 1)
+          PLATFORM="$SDK/platforms/android-34/android.jar"
+          mkdir -p out/res_flat out/gen out/classes out/dex
+
+          "$BT/aapt2" compile --dir app/src/main/res -o out/res_flat/res.zip
+          "$BT/aapt2" link -o out/unaligned.apk \
+            -I "$PLATFORM" \
+            --manifest app/src/main/AndroidManifest.xml \
+            --java out/gen \
+            --min-sdk-version 26 \
+            --target-sdk-version 34 \
+            out/res_flat/res.zip
+
+          find app/src/main/java out/gen -name "*.java" > out/sources.txt
+          javac --release 11 -encoding UTF-8 -cp "$PLATFORM" -d out/classes @out/sources.txt
+
+          CLASS_FILES=$(find out/classes -name "*.class")
+          "$BT/d8" --min-api 26 --lib "$PLATFORM" --output out/dex $CLASS_FILES
+
+          (cd out/dex && zip -q ../unaligned.apk classes.dex)
+          "$BT/zipalign" -f -p 4 out/unaligned.apk out/aligned.apk
+
+          keytool -genkeypair -v -keystore out/ci-debug.jks -storepass android -keypass android \
+            -alias daggerlinker -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=DaggerLinker,OU=LynnHMa,O=LynnHMa,L=Shanghai,S=SH,C=CN"
+          "$BT/apksigner" sign --ks out/ci-debug.jks --ks-pass pass:android --key-pass pass:android \
+            --ks-key-alias daggerlinker --out out/DaggerLinker-v1.0.1.apk out/aligned.apk
+          "$BT/apksigner" verify out/DaggerLinker-v1.0.1.apk
+          ls -lh out/DaggerLinker-v1.0.1.apk
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: DaggerLinker-APK
+          path: out/DaggerLinker-v1.0.1.apk

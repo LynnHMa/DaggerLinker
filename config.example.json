@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "enabled": true,
+  "hideFromRecents": true,
+  "deviceName": "LividDagger",
+  "sim1Label": "主卡",
+  "sim2Label": "副卡",
+  "simFilter": "ALL",
+  "ignoreKeywords": [],
+  "smtp": {
+    "host": "smtp.qq.com",
+    "port": 465,
+    "ssl": true,
+    "startTls": false,
+    "username": "your_sender@qq.com",
+    "password": "YOUR_SMTP_AUTH_CODE",
+    "nickname": "CoreNyan",
+    "recipients": [
+      "your_recipient@qq.com"
+    ]
+  },
+  "template": {
+    "subject": "LynnH的短信༼つ◕_◕༽つ～",
+    "body": "设备名称：{{DEVICE_NAME}}\n卡槽信息：{{SIM_INFO}}\n来源号码：{{FROM}}\n接收时间：{{TIME}}\n短信内容：{{SMS}}"
+  },
+  "retry": {
+    "maxRetries": 5,
+    "timeoutSec": 15
+  }
+}
